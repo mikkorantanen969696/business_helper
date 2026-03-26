@@ -8,7 +8,7 @@ from config import get_database_url
 Base = declarative_base()
 
 # Database engine and session
-engine = create_async_engine(get_database_url(), echo=True)
+engine = create_async_engine("sqlite+aiosqlite:///./business_helper.db", echo=True)
 async_session = async_sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
 
 # Models

@@ -19,7 +19,7 @@ from sqlalchemy.orm import sessionmaker, declarative_base
 from sqlalchemy import Column, Integer, String, DateTime, Text, Boolean, ForeignKey, Date, Time
 from sqlalchemy.sql import func
 from pydantic_settings import BaseSettings
-from python_dateutil import relativedelta
+from dateutil import relativedelta
 import pytz
 from typing import Optional, List
 import openpyxl
@@ -33,7 +33,7 @@ import aiofiles
 
 # Import our modules
 from config import settings
-from database import init_db, async_session
+from database import init_db, async_session, User, Reminder, Friend, Training
 from handlers import router
 from scheduler import init_scheduler
 from utils import get_current_time
@@ -41,6 +41,31 @@ from utils import get_current_time
 # Configure logging
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
+
+# FSM States
+class ReminderStates(StatesGroup):
+    title = State()
+    description = State()
+    date = State()
+    time = State()
+    location = State()
+    difficulty = State()
+    address = State()
+
+class FriendStates(StatesGroup):
+    full_name = State()
+    birth_date = State()
+    city = State()
+    notes = State()
+    description = State()
+
+class TrainingStates(StatesGroup):
+    training_type = State()
+    title = State()
+    description = State()
+    date = State()
+    time = State()
+    location = State()
 
 # Bot setup
 bot = Bot(
@@ -637,6 +662,12 @@ async def back_to_main(callback: CallbackQuery, state: FSMContext):
         reply_markup=get_calendar_keyboard()
     )
 
+# Middleware for database session
+async def session_middleware(handler, event, data):
+    async with async_session() as session:
+        data['session'] = session
+        return await handler(event, data)
+
 # Main function
 async def main():
     try:
@@ -644,11 +675,7 @@ async def main():
         await init_db()
         
         # Setup middleware for database session
-        @dp.middleware()
-        async def session_middleware(handler, event, data):
-            async with async_session() as session:
-                data['session'] = session
-                return await handler(event, data)
+        dp.update.middleware(session_middleware)
         
         # Include router
         dp.include_router(router)

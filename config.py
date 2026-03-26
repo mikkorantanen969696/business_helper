@@ -8,11 +8,16 @@ class Settings(BaseSettings):
     owner_id: int
     
     # Database Configuration
-    database_url: str = "postgresql+asyncpg://username:password@localhost:5432/business_helper"
+    database_url: str = "sqlite+aiosqlite:///./business_helper.db"
     
     # Application Configuration
-    debug: bool = True
+    debug: str = "true"
     log_level: str = "INFO"
+    
+    @property
+    def is_debug(self) -> bool:
+        """Convert debug string to boolean"""
+        return self.debug.lower() not in ('false', '0', 'no', 'release', 'prod', 'production')
     
     # TimeWeb Configuration (for production)
     timeweb_db_url: Optional[str] = None
