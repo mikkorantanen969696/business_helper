@@ -8,7 +8,7 @@ class Settings(BaseSettings):
     owner_id: int
     
     # Database Configuration
-    database_url: str = "postgresql+asyncpg://username:password@localhost:5432/daily_bot_db"
+    database_url: str = "postgresql+asyncpg://username:password@localhost:5432/business_helper"
     
     # Application Configuration
     debug: bool = True

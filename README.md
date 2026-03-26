@@ -56,20 +56,18 @@ cp .env.example .env
 Обязательные переменные:
 - `BOT_TOKEN` - токен Telegram бота
 - `OWNER_ID` - ваш Telegram ID
-- `DATABASE_URL` - URL для подключения к PostgreSQL
+- `DATABASE_URL` - URL для подключения к PostgreSQL (postgresql+asyncpg://user:password@localhost:5432/business_helper)
 
 ### 4. Настройка базы данных
 
 #### Локально:
 ```bash
-# Создание базы данных
-createdb daily_bot_db
-
-# Запуск миграций (будут созданы автоматически при первом запуске)
+# База данных 'business_helper' уже создана
+# Таблицы будут созданы автоматически при первом запуске
 ```
 
 #### На TimeWeb:
-1. Создайте приложение PostgreSQL
+1. Создайте приложение PostgreSQL с именем `business_helper`
 2. Скопируйте `DATABASE_URL` из настроек
 3. Добавьте в `.env` как `TIMEWEB_DB_URL`
 
