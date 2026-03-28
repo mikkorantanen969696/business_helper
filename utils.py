@@ -1,5 +1,5 @@
 from datetime import datetime, date, time, timedelta
-from typing import Optional, List, Dict, Any
+from typing import Optional, List, Dict, Any, Tuple
 import pytz
 from aiogram.types import InlineKeyboardMarkup, InlineKeyboardButton
 from aiogram.utils.keyboard import InlineKeyboardBuilder
@@ -41,6 +41,34 @@ def parse_time(time_str: str) -> Optional[time]:
     except ValueError:
         return None
 
+
+def cell_to_date(val: Any) -> Optional[date]:
+    """Дата из ячейки Excel (datetime/date) или строки ДД.ММ.ГГГГ."""
+    if val is None:
+        return None
+    if isinstance(val, datetime):
+        return val.date()
+    if isinstance(val, date):
+        return val
+    s = str(val).strip()
+    if not s:
+        return None
+    return parse_date(s)
+
+
+def cell_to_time(val: Any) -> Optional[time]:
+    """Время из ячейки или строки ЧЧ:ММ."""
+    if val is None:
+        return None
+    if isinstance(val, datetime):
+        return val.time()
+    if isinstance(val, time):
+        return val
+    s = str(val).strip()
+    if not s or s.lower() in ("не указано", "-"):
+        return None
+    return parse_time(s)
+
 def get_difficulty_emoji(difficulty: str) -> str:
     """Get emoji for difficulty level"""
     difficulty_map = {
@@ -61,15 +89,55 @@ def get_training_type_emoji(training_type: str) -> str:
     }
     return type_map.get(training_type, "🏆")
 
+def get_calendar_with_reminders_keyboard(reminders: List[Dict], selected_date: date) -> InlineKeyboardMarkup:
+    """Generate calendar keyboard with reminder delete buttons"""
+    builder = InlineKeyboardBuilder()
+    
+    # Add reminder delete buttons
+    for reminder in reminders:
+        builder.button(
+            text=f"🗑️ {reminder['title']}", 
+            callback_data=f"delete_reminder_{reminder['id']}"
+        )
+    
+    # Add navigation buttons
+    builder.button(text="📅 Календарь", callback_data="calendar")
+    builder.button(text="➕ Создать напоминание", callback_data="create_reminder")
+    builder.button(text="👥 Контакты", callback_data="friends")
+    builder.button(text="🏒 Тренировки", callback_data="trainings")
+    builder.button(text="📊 Статистика", callback_data="statistics")
+    builder.button(text="💾 Бэкап Excel", callback_data="backup_menu")
+    
+    # Adjust layout
+    if reminders:
+        builder.adjust(*([1] * len(reminders) + [2, 2, 2]))
+    else:
+        builder.adjust(2, 2, 2)
+    
+    return builder.as_markup()
+
 def get_calendar_keyboard() -> InlineKeyboardMarkup:
     """Main menu keyboard"""
     builder = InlineKeyboardBuilder()
     builder.button(text="📅 Календарь", callback_data="calendar")
     builder.button(text="➕ Создать напоминание", callback_data="create_reminder")
-    builder.button(text="👥 Друзья", callback_data="friends")
+    builder.button(text="👥 Контакты", callback_data="friends")
     builder.button(text="🏒 Тренировки", callback_data="trainings")
     builder.button(text="📊 Статистика", callback_data="statistics")
+    builder.button(text="�️ План на ближайшее время", callback_data="upcoming_plan")
+    builder.button(text="� Бэкап Excel", callback_data="backup_menu")
     builder.adjust(2)
+    return builder.as_markup()
+
+
+def get_backup_menu_keyboard() -> InlineKeyboardMarkup:
+    """Меню экспорта/импорта полной БД в Excel."""
+    builder = InlineKeyboardBuilder()
+    builder.button(text="⬇️ Скачать Excel (вся БД)", callback_data="backup_export")
+    builder.button(text="⬆️ Добавить из Excel", callback_data="backup_import_merge")
+    builder.button(text="🔄 Заменить всё из Excel", callback_data="backup_import_replace")
+    builder.button(text="⬅️ Назад", callback_data="back_to_main")
+    builder.adjust(1)
     return builder.as_markup()
 
 def get_difficulty_keyboard() -> InlineKeyboardMarkup:
@@ -85,18 +153,39 @@ def get_training_types_keyboard() -> InlineKeyboardMarkup:
     """Training types selection keyboard"""
     builder = InlineKeyboardBuilder()
     builder.button(text="🏒 Хоккей", callback_data="training_hockey")
-    builder.button(text="💪 Спортзал", callback_data="training_gym")
-    builder.button(text="🏃 Бег", callback_data="training_running")
-    builder.button(text="🎮 Игры", callback_data="training_games")
-    builder.button(text="⚽ Футбол", callback_data="training_football")
-    builder.adjust(2)
+    builder.adjust(1)
+    return builder.as_markup()
+
+def get_friends_list_keyboard(friends: List[Dict]) -> InlineKeyboardMarkup:
+    """Generate keyboard for friends list with delete buttons"""
+    builder = InlineKeyboardBuilder()
+    
+    for friend in friends:
+        # Add friend info button
+        builder.button(
+            text=f"🗑️ {friend['full_name']}", 
+            callback_data=f"delete_friend_{friend['id']}"
+        )
+    
+    # Add navigation buttons
+    builder.button(text="➕ Добавить контакт", callback_data="add_friend")
+    builder.button(text="📂 Импорт из Excel", callback_data="import_friends")
+    builder.button(text="🔔 День рождения сегодня", callback_data="birthday_today")
+    builder.button(text="⬅️ Назад", callback_data="back_to_main")
+    
+    # Adjust layout - friend buttons in 1 column, navigation in 2 columns
+    if friends:
+        builder.adjust(*([1] * len(friends) + [2, 1, 1]))
+    else:
+        builder.adjust(2, 1, 1)
+    
     return builder.as_markup()
 
 def get_friends_menu_keyboard() -> InlineKeyboardMarkup:
     """Friends menu keyboard"""
     builder = InlineKeyboardBuilder()
-    builder.button(text="👥 Список друзей", callback_data="friends_list")
-    builder.button(text="➕ Добавить друга", callback_data="add_friend")
+    builder.button(text="👥 Список", callback_data="friends_list")
+    builder.button(text="➕ Добавить контакт", callback_data="add_friend")
     builder.button(text="📂 Импорт из Excel", callback_data="import_friends")
     builder.button(text="🔔 День рождения сегодня", callback_data="birthday_today")
     builder.button(text="⬅️ Назад", callback_data="back_to_main")
@@ -107,10 +196,8 @@ def get_trainings_menu_keyboard() -> InlineKeyboardMarkup:
     """Trainings menu keyboard"""
     builder = InlineKeyboardBuilder()
     builder.button(text="🏒 Хоккей", callback_data="training_hockey")
-    builder.button(text="💪 Спортзал", callback_data="training_gym")
-    builder.button(text="🏃 Бег", callback_data="training_running")
-    builder.button(text="🎮 Игры", callback_data="training_games")
-    builder.button(text="📊 Статистика тренировок", callback_data="training_stats")
+    builder.button(text="� Статистика тренировок", callback_data="training_stats")
+    builder.button(text="�️ План на ближайшее время", callback_data="upcoming_plan")
     builder.button(text="⬅️ Назад", callback_data="back_to_main")
     builder.adjust(2)
     return builder.as_markup()
@@ -171,7 +258,9 @@ async def create_statistics_chart(reminders_data: List[Dict], trainings_data: Li
     if reminders_data:
         difficulty_counts = {'easy': 0, 'medium': 0, 'hard': 0}
         for reminder in reminders_data:
-            difficulty_counts[reminder['difficulty']] += 1
+            d = reminder.get('difficulty')
+            if d in difficulty_counts:
+                difficulty_counts[d] += 1
         
         difficulty_labels = ['Легко', 'Средне', 'Сложно']
         ax3.pie([difficulty_counts['easy'], difficulty_counts['medium'], difficulty_counts['hard']], 
@@ -276,7 +365,7 @@ def format_reminder_text(reminder: Dict) -> str:
     difficulty_emoji = get_difficulty_emoji(reminder['difficulty'])
     
     text = (
-        f"{difficulty_emoji} *{reminder['title']}*\n"
+        f"{difficulty_emoji} {reminder['title']}\n"
         f"📅 {format_date(reminder['reminder_date'])}\n"
         f"⏰ {format_time(reminder.get('reminder_time'))}\n"
     )
@@ -296,13 +385,13 @@ def format_reminder_text(reminder: Dict) -> str:
         text += f"📝 {reminder['description']}\n"
     
     if reminder['is_completed']:
-        text += f"✅ *Выполнено*\n"
+        text += f"✅ Выполнено\n"
     
     return text
 
 def format_friend_text(friend: Dict) -> str:
     """Format friend information for display"""
-    text = f"👥 *{friend['full_name']}*\n"
+    text = f"👥 {friend['full_name']}\n"
     
     if friend.get('birth_date'):
         age = calculate_age(friend['birth_date'])
@@ -324,7 +413,7 @@ def format_training_text(training: Dict) -> str:
     type_emoji = get_training_type_emoji(training['training_type'])
     
     text = (
-        f"{type_emoji} *{training['title']}*\n"
+        f"{type_emoji} {training['title']}\n"
         f"📅 {format_date(training['training_date'])}\n"
         f"⏰ {format_time(training.get('training_time'))}\n"
     )
@@ -336,7 +425,7 @@ def format_training_text(training: Dict) -> str:
         text += f"📝 {training['description']}\n"
     
     if training['is_completed']:
-        text += f"✅ *Выполнено*\n"
+        text += f"✅ Выполнено\n"
     
     return text
 
@@ -347,7 +436,7 @@ async def save_excel_template() -> BytesIO:
     
     wb = openpyxl.Workbook()
     ws = wb.active
-    ws.title = "Друзья"
+    ws.title = "Контакты"
     
     # Headers
     headers = ["ФИО", "Дата рождения", "Город", "Заметки", "Описание"]
@@ -366,9 +455,9 @@ async def save_excel_template() -> BytesIO:
     
     # Sample data
     sample_data = [
-        ["Иванов Иван Иванович", "15.05.1990", "Москва", "Друг детства", "Программист"],
+        ["Иванов Иван Иванович", "15.05.1990", "Москва", "Знакомый с детства", "Программист"],
         ["Петров Петр Петрович", "20.12.1985", "Санкт-Петербург", "Коллега", "Менеджер"],
-        ["Сидорова Анна Сергеевна", "08.03.1992", "Екатеринбург", "Подруга", "Дизайнер"]
+        ["Сидорова Анна Сергеевна", "08.03.1992", "Екатеринбург", "Коллега", "Дизайнер"]
     ]
     
     for row, data in enumerate(sample_data, 2):
@@ -422,3 +511,269 @@ def validate_excel_data(data: List[List[str]]) -> List[Dict[str, Any]]:
         valid_friends.append(friend_data)
     
     return valid_friends, errors
+
+
+def _cell_to_bool(val: Any) -> bool:
+    if val is None or val == "":
+        return False
+    if isinstance(val, bool):
+        return val
+    s = str(val).strip().lower()
+    return s in ("1", "true", "yes", "y", "да", "д", "x", "v", "✓")
+
+
+def _sheet_rows_to_dicts(ws) -> List[Dict[str, Any]]:
+    rows = list(ws.iter_rows(values_only=True))
+    if len(rows) < 2:
+        return []
+    headers = [str(h).strip().lower() if h is not None else "" for h in rows[0]]
+    out: List[Dict[str, Any]] = []
+    for row in rows[1:]:
+        cells = [row[i] if i < len(row) else None for i in range(len(headers))]
+        if all(
+            c is None or (isinstance(c, str) and not str(c).strip())
+            for c in cells
+        ):
+            continue
+        rowd: Dict[str, Any] = {}
+        for i, h in enumerate(headers):
+            if not h:
+                continue
+            rowd[h] = cells[i] if i < len(cells) else None
+        out.append(rowd)
+    return out
+
+
+async def export_full_database_excel(session, user_db_id: int) -> BytesIO:
+    """Все напоминания, контакты и тренировки пользователя — несколько листов в одном .xlsx."""
+    import openpyxl
+    from openpyxl.styles import Font, PatternFill
+    from sqlalchemy import select
+    from database import Reminder, Friend, Training
+
+    r = await session.execute(
+        select(Reminder).where(Reminder.user_id == user_db_id).order_by(Reminder.id)
+    )
+    reminders = r.scalars().all()
+    r = await session.execute(
+        select(Friend).where(Friend.user_id == user_db_id).order_by(Friend.id)
+    )
+    friends = r.scalars().all()
+    r = await session.execute(
+        select(Training).where(Training.user_id == user_db_id).order_by(Training.id)
+    )
+    trainings = r.scalars().all()
+
+    wb = openpyxl.Workbook()
+    wb.remove(wb.active)
+
+    header_font = Font(bold=True, color="FFFFFF")
+    header_fill = PatternFill(start_color="366092", end_color="366092", fill_type="solid")
+
+    def write_header(ws, headers: List[str]) -> None:
+        ws.append(headers)
+        for c in range(1, len(headers) + 1):
+            cell = ws.cell(row=1, column=c)
+            cell.font = header_font
+            cell.fill = header_fill
+
+    ws_readme = wb.create_sheet("readme", 0)
+    ws_readme["A1"] = "Бэкап business_helper"
+    ws_readme["A2"] = (
+        "Листы: reminders, friends, trainings. Заголовки — строка 1 (англ.). "
+        "Даты: ДД.ММ.ГГГГ, время: ЧЧ:ММ, выполнено: да/нет."
+    )
+
+    ws_rem = wb.create_sheet("reminders")
+    h_rem = [
+        "title",
+        "description",
+        "reminder_date",
+        "reminder_time",
+        "location",
+        "difficulty",
+        "address",
+        "people",
+        "is_completed",
+    ]
+    write_header(ws_rem, h_rem)
+    for rem in reminders:
+        tstr = rem.reminder_time.strftime("%H:%M") if rem.reminder_time else ""
+        ws_rem.append(
+            [
+                rem.title,
+                rem.description or "",
+                format_date(rem.reminder_date),
+                tstr,
+                rem.location or "",
+                rem.difficulty or "",
+                rem.address or "",
+                rem.people or "",
+                "да" if rem.is_completed else "нет",
+            ]
+        )
+
+    ws_fr = wb.create_sheet("friends")
+    h_fr = ["full_name", "birth_date", "city", "notes", "description"]
+    write_header(ws_fr, h_fr)
+    for f in friends:
+        ws_fr.append(
+            [
+                f.full_name,
+                format_date(f.birth_date) if f.birth_date else "",
+                f.city or "",
+                f.notes or "",
+                f.description or "",
+            ]
+        )
+
+    ws_tr = wb.create_sheet("trainings")
+    h_tr = [
+        "training_type",
+        "title",
+        "description",
+        "training_date",
+        "training_time",
+        "location",
+        "is_completed",
+    ]
+    write_header(ws_tr, h_tr)
+    for t in trainings:
+        tt = t.training_time.strftime("%H:%M") if t.training_time else ""
+        ws_tr.append(
+            [
+                t.training_type,
+                t.title,
+                t.description or "",
+                format_date(t.training_date),
+                tt,
+                t.location or "",
+                "да" if t.is_completed else "нет",
+            ]
+        )
+
+    buf = BytesIO()
+    wb.save(buf)
+    buf.seek(0)
+    return buf
+
+
+def parse_full_backup_excel(buf: BytesIO) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]], List[Dict[str, Any]], List[str]]:
+    """
+    Читает листы reminders, friends, trainings.
+    Возвращает три списка полей для создания моделей и список ошибок (строки с пояснениями).
+    """
+    import openpyxl
+
+    errors: List[str] = []
+    reminders_out: List[Dict[str, Any]] = []
+    friends_out: List[Dict[str, Any]] = []
+    trainings_out: List[Dict[str, Any]] = []
+
+    wb = openpyxl.load_workbook(buf, read_only=True, data_only=True)
+    name_map = {n.lower(): n for n in wb.sheetnames}
+
+    def rows_for(sheet_name: str) -> List[Dict[str, Any]]:
+        key = sheet_name.lower()
+        if key not in name_map:
+            return []
+        return _sheet_rows_to_dicts(wb[name_map[key]])
+
+    for i, d in enumerate(rows_for("reminders"), start=2):
+        title = d.get("title")
+        if title is None or not str(title).strip():
+            continue
+        title = str(title).strip()
+        ds = d.get("reminder_date")
+        if ds is None or (isinstance(ds, str) and not str(ds).strip()):
+            errors.append(f"reminders строка {i}: нет reminder_date")
+            continue
+        reminder_date = cell_to_date(ds)
+        if not reminder_date:
+            errors.append(f"reminders строка {i}: неверная дата (нужно ДД.ММ.ГГГГ)")
+            continue
+        tm_raw = d.get("reminder_time")
+        reminder_time = None
+        if tm_raw is not None and str(tm_raw).strip() and str(tm_raw).strip().lower() not in ("не указано", "-"):
+            reminder_time = cell_to_time(tm_raw)
+            if not reminder_time:
+                errors.append(f"reminders строка {i}: неверное время (ЧЧ:ММ)")
+                continue
+        desc = d.get("description")
+        reminders_out.append(
+            {
+                "title": title,
+                "description": str(desc).strip() if desc is not None and str(desc).strip() else None,
+                "reminder_date": reminder_date,
+                "reminder_time": reminder_time,
+                "location": str(d.get("location")).strip() if d.get("location") else None,
+                "difficulty": (
+                    str(d.get("difficulty")).strip()
+                    if d.get("difficulty") is not None and str(d.get("difficulty")).strip()
+                    else "easy"
+                ),
+                "address": str(d.get("address")).strip() if d.get("address") else None,
+                "people": str(d.get("people")).strip() if d.get("people") else None,
+                "is_completed": _cell_to_bool(d.get("is_completed")),
+            }
+        )
+
+    for i, d in enumerate(rows_for("friends"), start=2):
+        fn = d.get("full_name")
+        if fn is None or not str(fn).strip():
+            continue
+        full_name = str(fn).strip()
+        bd_raw = d.get("birth_date")
+        birth_date = None
+        if bd_raw is not None and str(bd_raw).strip():
+            birth_date = cell_to_date(bd_raw)
+            if not birth_date:
+                errors.append(f"friends строка {i}: неверная дата рождения")
+                continue
+        friends_out.append(
+            {
+                "full_name": full_name,
+                "birth_date": birth_date,
+                "city": str(d.get("city")).strip() if d.get("city") else None,
+                "notes": str(d.get("notes")).strip() if d.get("notes") else None,
+                "description": str(d.get("description")).strip() if d.get("description") else None,
+            }
+        )
+
+    for i, d in enumerate(rows_for("trainings"), start=2):
+        tt = d.get("training_type")
+        tit = d.get("title")
+        d_raw = d.get("training_date")
+        if not tt or not str(tt).strip():
+            continue
+        if not tit or not str(tit).strip():
+            errors.append(f"trainings строка {i}: нужны training_type и title")
+            continue
+        if d_raw is None or (isinstance(d_raw, str) and not str(d_raw).strip()):
+            errors.append(f"trainings строка {i}: нет training_date")
+            continue
+        training_date = cell_to_date(d_raw)
+        if not training_date:
+            errors.append(f"trainings строка {i}: неверная дата")
+            continue
+        tm_raw = d.get("training_time")
+        training_time = None
+        if tm_raw is not None and str(tm_raw).strip() and str(tm_raw).strip().lower() not in ("не указано", "-"):
+            training_time = cell_to_time(tm_raw)
+            if not training_time:
+                errors.append(f"trainings строка {i}: неверное время")
+                continue
+        trainings_out.append(
+            {
+                "training_type": str(tt).strip(),
+                "title": str(tit).strip(),
+                "description": str(d.get("description")).strip() if d.get("description") else None,
+                "training_date": training_date,
+                "training_time": training_time,
+                "location": str(d.get("location")).strip() if d.get("location") else None,
+                "is_completed": _cell_to_bool(d.get("is_completed")),
+            }
+        )
+
+    wb.close()
+    return reminders_out, friends_out, trainings_out, errors

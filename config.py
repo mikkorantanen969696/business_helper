@@ -7,8 +7,8 @@ class Settings(BaseSettings):
     bot_token: str
     owner_id: int
     
-    # Database Configuration
-    database_url: str = "sqlite+aiosqlite:///./business_helper.db"
+    # Database Configuration (по умолчанию — файл SQLite в ./data/, данные сохраняются между перезапусками)
+    database_url: str = "sqlite+aiosqlite:///data/business_helper.db"
     
     # Application Configuration
     debug: str = "true"
@@ -32,9 +32,15 @@ class Settings(BaseSettings):
 # Global settings instance
 settings = Settings()
 
+def _looks_like_placeholder_db_url(url: str) -> bool:
+    """Шаблон из документации (@host:port) ломает парсер порта (int('port'))."""
+    u = url.lower()
+    return "@host:port" in u or "/database_name" in u
+
+
 # Database URL selection
 def get_database_url() -> str:
     """Get appropriate database URL based on environment"""
-    if settings.timeweb_db_url:
+    if settings.timeweb_db_url and not _looks_like_placeholder_db_url(settings.timeweb_db_url):
         return settings.timeweb_db_url
     return settings.database_url

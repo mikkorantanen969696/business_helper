@@ -97,7 +97,7 @@ class NotificationScheduler:
                 today_birthdays = get_today_birthdays(friends_list)
                 
                 if today_birthdays:
-                    message = "🎂 **Сегодня день рождения!**\n\n"
+                    message = "🎂 Сегодня день рождения!\n\n"
                     
                     for birthday_friend in today_birthdays:
                         message += f"🎉 {birthday_friend['full_name']} ({birthday_friend['age']} лет)\n"
@@ -171,21 +171,21 @@ class NotificationScheduler:
                             if (current_datetime >= notification_time and 
                                 current_datetime < reminder_datetime):
                                 should_notify = True
-                                notification_text = f"⏰ **Напоминание через 15 минут!**\n\n"
+                                notification_text = f"⏰ Напоминание через 15 минут!\n\n"
                         else:
                             # Reminders without specific time - notify at 9:00 AM
                             if current_time.hour == 9 and current_time.minute == 0:
                                 should_notify = True
-                                notification_text = f"📝 **Напоминание на сегодня:**\n\n"
+                                notification_text = f"📝 Напоминание на сегодня:\n\n"
                     
                     elif reminder.reminder_date == tomorrow:
                         # Tomorrow's reminders - notify at 9:00 PM
                         if current_time.hour == 21 and current_time.minute == 0:
                             should_notify = True
-                            notification_text = f"📅 **Напоминание на завтра:**\n\n"
+                            notification_text = f"📅 Напоминание на завтра:\n\n"
                     
                     if should_notify:
-                        notification_text += f"📌 **{reminder.title}**\n"
+                        notification_text += f"📌 {reminder.title}\n"
                         notification_text += f"📅 {format_date(reminder.reminder_date)}\n"
                         
                         if reminder.reminder_time:
@@ -252,7 +252,7 @@ class NotificationScheduler:
                 total_trainings = len(trainings)
                 
                 # Format message
-                message = f"📊 **Итоги дня ({format_date(today)})**\n\n"
+                message = f"📊 Итоги дня ({format_date(today)})\n\n"
                 
                 if total_count > 0:
                     completion_rate = (completed_count / total_count) * 100
@@ -323,8 +323,8 @@ class NotificationScheduler:
                 if not reminder or reminder.is_completed:
                     return
                 
-                message = f"⏰ **Напоминание через 15 минут!**\n\n"
-                message += f"📌 **{reminder.title}**\n"
+                message = f"⏰ Напоминание через 15 минут!\n\n"
+                message += f"📌 {reminder.title}\n"
                 message += f"📅 {format_date(reminder.reminder_date)}\n"
                 
                 if reminder.reminder_time:

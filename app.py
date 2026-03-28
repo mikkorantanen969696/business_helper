@@ -5,7 +5,7 @@ Entry point for TimeWeb deployment
 
 import asyncio
 import logging
-import os
+
 from main import main
 
 # Configure logging for production
